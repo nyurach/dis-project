@@ -1,0 +1,29 @@
+{
+  "name": "tigress-db",
+  "version": "0.1.0",
+  "description": "Tigress Academy: regional PostgreSQL databases and data-access layer (sign-up, login, student and teacher pages, homework).",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "db:setup": "tsx scripts/setup-databases.ts",
+    "db:reset": "tsx scripts/setup-databases.ts --reset",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:stats": "tsx scripts/stats.ts",
+    "demo": "tsx scripts/demo.ts",
+    "demo:homework": "tsx scripts/demo-homework.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
