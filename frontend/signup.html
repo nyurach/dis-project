@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tigress Academy</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/login">Tigress Academy</a>
+  </header>
+
+  <main class="auth-card">
+    <!-- Left: what the user gets -->
+    <section class="auth-intro">
+      <span class="pill">Free for students and teachers</span>
+      <h1>Join Tigress Academy <span>in two minutes.</span></h1>
+      <p>Create your account and start learning or teaching today.</p>
+      <ul class="benefits">
+        <li>
+          <span class="benefit-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="14" height="12" rx="2"/><path d="M17 10l4-2.5v9L17 14"/></svg></span>
+          <div><strong>Live classes</strong><small>Learn with real teachers, wherever you are.</small></div>
+        </li>
+        <li>
+          <span class="benefit-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg></span>
+          <div><strong>Homework with feedback</strong><small>Hand in your work online and get it checked by your teacher.</small></div>
+        </li>
+        <li>
+          <span class="benefit-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+          <div><strong>Track your progress</strong><small>See your courses, lessons and grades in one place.</small></div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Right: sign-up form -->
+    <section class="auth-form">
+      <h2>Create account</h2>
+      <p class="subtitle">Already have one? <a href="/login">Log in</a></p>
+
+      <div id="alert" class="alert alert-error" role="alert" hidden></div>
+
+      <form id="signup-form" novalidate>
+        <span class="label" id="role-label">I'm a</span>
+        <div class="roles" role="radiogroup" aria-labelledby="role-label">
+          <label class="role">
+            <input type="radio" name="role" value="student" checked>
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg>
+            <strong>Student</strong><small>I'm here to learn</small>
+          </label>
+          <label class="role">
+            <input type="radio" name="role" value="teacher">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15 13.6c3 0 6 1.8 6 5"/></svg>
+            <strong>Teacher</strong><small>I'm here to teach</small>
+          </label>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="name">First name</label>
+            <div class="input"><input id="name" name="name" autocomplete="given-name" required></div>
+          </div>
+          <div class="field">
+            <label for="surname">Surname</label>
+            <div class="input"><input id="surname" name="surname" autocomplete="family-name" required></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="email">Email address</label>
+          <div class="input">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="your@email.com" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
+            <button type="button" class="icon-btn" data-toggle-password="password" aria-label="Show password">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="country">Country</label>
+          <div class="input">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg>
+            <select id="country" name="country" required>
+              <option value="">Choose your country</option>
+            </select>
+          </div>
+          <p class="hint">We use it to set up your account for where you live.</p>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="birthDate">Date of birth <span class="optional">(optional)</span></label>
+            <div class="input"><input id="birthDate" name="birthDate" type="date"></div>
+          </div>
+          <div class="field">
+            <label for="gender">Gender <span class="optional">(optional)</span></label>
+            <div class="input">
+              <select id="gender" name="gender">
+                <option value="">Prefer not to say</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary">Create account</button>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="/js/signup.js"></script>
+</body>
+</html>

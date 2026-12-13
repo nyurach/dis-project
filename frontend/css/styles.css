@@ -1,0 +1,150 @@
+/* Tigress Academy: shared styles (login / sign-up layout follows design Figure 1). */
+
+:root {
+  --green-900: #0b3d23;
+  --green-800: #0f4d2c;
+  --green-700: #17643b;
+  --green-100: #e3f4ea;
+  --green-50: #f0f9f3;
+  --ink: #111827;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --bg: #f5f6f5;
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --radius: 14px;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); min-height: 100vh; }
+a { color: var(--green-700); font-weight: 600; }
+
+/* ---------------------------------------------------------------- header -- */
+.topbar {
+  background: var(--green-900);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px clamp(16px, 8vw, 128px);
+}
+.brand { font-size: 1.5rem; font-weight: 600; color: #fff; text-decoration: none; letter-spacing: .2px; }
+.topbar-btn {
+  background: #eef2ef; color: var(--green-900); border: 0; border-radius: 8px;
+  padding: 7px 18px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+
+/* ---------------------------------------------------------- split card -- */
+.auth-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 1120px;
+  margin: 48px auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.auth-intro { background: var(--green-50); padding: 48px 56px; display: flex; flex-direction: column; gap: 24px; }
+.auth-form { padding: 64px 60px 48px; }
+
+.pill {
+  align-self: flex-start; background: #fff; border-radius: 999px;
+  padding: 6px 14px; font-size: .78rem; font-weight: 600; color: var(--green-800);
+}
+.auth-intro h1 { font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1.15; margin: 0; }
+.auth-intro h1 span { color: var(--green-800); display: block; }
+.auth-intro p { color: #4b5563; font-size: 1.12rem; line-height: 1.6; margin: 0; }
+.illustration { width: 100%; max-width: 460px; align-self: center; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: auto; }
+.stat { background: #fff; border-radius: var(--radius); padding: 18px 22px; }
+.stat strong { display: block; font-size: 1.9rem; color: var(--green-800); }
+.stat span { color: var(--muted); }
+
+.auth-form h2 { font-size: 2.4rem; margin: 0 0 6px; }
+.subtitle { color: var(--muted); margin: 0 0 34px; font-size: 1.05rem; }
+
+/* ----------------------------------------------------------------- form -- */
+.field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+label, .label { font-size: .95rem; font-weight: 500; }
+.optional { color: var(--muted); font-weight: 400; }
+
+.input {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; background: #fff;
+}
+.input:focus-within { border-color: var(--green-700); box-shadow: 0 0 0 3px var(--green-100); }
+.input svg { flex: none; color: var(--muted); }
+.input input, .input select {
+  border: 0; outline: 0; flex: 1; font: inherit; padding: 13px 0; background: transparent; min-width: 0;
+}
+.icon-btn { border: 0; background: none; padding: 4px; cursor: pointer; color: var(--muted); display: flex; }
+.hint { color: var(--muted); font-size: .85rem; margin: 0; }
+.hint strong { color: var(--green-800); }
+
+/* role cards: Student / Teacher */
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 26px; }
+.role {
+  position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 22px 12px 18px;
+  text-align: center; cursor: pointer; color: var(--ink);
+}
+.role input { position: absolute; top: 14px; right: 14px; accent-color: var(--green-800); width: 18px; height: 18px; margin: 0; }
+.role svg { color: var(--green-900); }
+.role strong { display: block; margin-top: 6px; font-size: 1.05rem; }
+.role small { color: #4b5563; }
+.role:has(input:checked) { border: 2px solid var(--green-800); background: var(--green-50); padding: 21px 11px 17px; }
+.role:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--green-100); }
+
+.row-between { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 26px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 400; cursor: pointer; }
+.check input { accent-color: var(--green-800); width: 18px; height: 18px; }
+
+.btn-primary {
+  width: 100%; background: var(--green-800); color: #fff; border: 0; border-radius: 10px;
+  padding: 15px; font: inherit; font-weight: 600; font-size: 1.05rem; cursor: pointer;
+}
+.btn-primary:hover { background: var(--green-900); }
+.btn-primary:disabled { opacity: .6; cursor: wait; }
+.btn-outline {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+  font: inherit; font-weight: 600; cursor: not-allowed; color: var(--ink);
+}
+.divider { display: flex; align-items: center; gap: 16px; color: var(--muted); margin: 22px 0; font-size: .9rem; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.switch { text-align: center; color: var(--muted); margin-top: 26px; }
+
+.alert { border-radius: 10px; padding: 12px 14px; margin-bottom: 20px; font-size: .95rem; }
+.alert-error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecdca; }
+.alert-info { background: var(--green-50); color: var(--green-900); border: 1px solid var(--green-100); }
+[hidden] { display: none !important; }
+
+/* benefits list on the sign-up page */
+.benefits { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.benefits li {
+  background: #fff; border-radius: var(--radius); padding: 14px 18px;
+  display: flex; gap: 14px; align-items: center;
+}
+.benefits strong { display: block; color: var(--green-900); }
+.benefits small { color: var(--muted); }
+.benefit-icon {
+  flex: none; width: 44px; height: 44px; border-radius: 12px;
+  display: grid; place-items: center; background: var(--green-100); color: var(--green-800);
+}
+
+/* ----------------------------------------------------------------- home -- */
+.home { max-width: 760px; margin: 48px auto; background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 40px 48px; }
+.home h2 { margin-top: 0; font-size: 2rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; margin: 24px 0 32px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 500; }
+
+@media (max-width: 900px) {
+  .auth-card { grid-template-columns: 1fr; margin: 0; border-radius: 0; border: 0; }
+  .auth-intro { display: none; }
+  .auth-form { padding: 40px 24px; }
+  .field-row { grid-template-columns: 1fr; gap: 0; }
+}
