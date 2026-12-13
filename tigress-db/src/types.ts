@@ -105,6 +105,28 @@ export interface StudentPage {
   homework: HomeworkItem[];
 }
 
+/** One class in the student's schedule (design Figure 2) */
+export interface ScheduleItem {
+  courseId: string;
+  courseTitle: string;
+  teacherName: string;
+  startsAt: Date;
+  endsAt: Date;
+  /** the student's next lesson in this course; null when all lessons are completed */
+  lessonId: string | null;
+  lessonTitle: string | null;
+  /** number of the lesson in the course (1, 2, ...) */
+  lessonPosition: number | null;
+}
+
+/** The student's classes on one day */
+export interface StudentSchedule {
+  /** 'YYYY-MM-DD' in the student's time zone */
+  date: string;
+  timezone: string;
+  classes: ScheduleItem[];
+}
+
 /** A course on the teacher page */
 export interface TeacherCourse {
   courseId: string;

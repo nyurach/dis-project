@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tigress Academy</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/student">Tigress Academy</a>
+    <div class="user-menu">
+      <button class="user-chip" id="user-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu">
+        <span class="avatar avatar-light" id="user-avatar"></span>
+        <span id="user-name"></span>
+        <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="menu" id="user-menu" role="menu" hidden>
+        <button role="menuitem" id="logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+          Log out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Student account page (design Figure 2): information, progress, homework -->
+  <main class="dashboard">
+    <div id="alert" class="alert alert-error" role="alert" hidden></div>
+
+    <div class="dash-grid">
+      <div class="dash-col">
+        <div class="welcome">
+          <h1>Welcome back, <span id="first-name"></span>!</h1>
+          <p>Here's your learning space for today.</p>
+        </div>
+
+        <section class="card">
+          <h2>Your information</h2>
+          <div class="profile">
+            <span class="avatar avatar-big" id="profile-avatar"></span>
+            <div>
+              <strong id="profile-name"></strong>
+              <small id="profile-grade"></small>
+            </div>
+          </div>
+          <dl class="info-list">
+            <div>
+              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Date of birth</dt>
+              <dd id="info-birth"></dd>
+            </div>
+            <div>
+              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Country</dt>
+              <dd id="info-country"></dd>
+            </div>
+            <div>
+              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg>Grade</dt>
+              <dd id="info-grade"></dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- AI Tutor (design Figure 2): not part of the prototype; the button opens a "coming soon" page -->
+        <section class="card ai-card">
+          <span class="ai-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V5M12 4h.01M9 13v1M15 13v1M10 17h4"/></svg>
+          </span>
+          <div>
+            <strong>AI Tutor</strong>
+            <p>Ask questions, get explanations, and practice anytime.</p>
+          </div>
+          <a class="btn-small" href="/student/ai-tutor">Open AI Tutor
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Your progress</h2>
+        </div>
+        <div class="progress-head">
+          <span></span><span></span><span>Lessons completed</span><span>Homework submitted</span>
+        </div>
+        <ul class="progress-list" id="progress"></ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Your homework</h2>
+        <div class="tabs" role="tablist" id="hw-tabs">
+          <button role="tab" data-filter="todo" aria-selected="true">To do <span></span></button>
+          <button role="tab" data-filter="submitted">Waiting for grade <span></span></button>
+          <button role="tab" data-filter="graded">Graded <span></span></button>
+          <button role="tab" data-filter="all">All <span></span></button>
+        </div>
+      </div>
+      <ul class="hw-list" id="homework"></ul>
+      <p class="empty" id="hw-empty" hidden>Nothing here.</p>
+      <button class="show-more" id="hw-more" type="button" hidden></button>
+    </section>
+
+    <!-- Schedule (design Figure 2): the classes of one day, in the student's time zone -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Your schedule</h2>
+        <div class="day-nav">
+          <span class="date-pill">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            <span id="schedule-date"></span>
+          </span>
+          <button class="icon-square" id="prev-day" type="button" aria-label="Previous day">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <button class="icon-square" id="next-day" type="button" aria-label="Next day">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </div>
+      <ul class="schedule" id="schedule"></ul>
+      <p class="empty" id="schedule-empty" hidden>No classes on this day.</p>
+    </section>
+  </main>
+
+  <script type="module" src="/js/student.js"></script>
+</body>
+</html>

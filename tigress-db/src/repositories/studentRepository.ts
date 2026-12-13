@@ -5,7 +5,7 @@
  * so none of these queries leaves the region.
  */
 import type { Queryable } from '../db/pools.js';
-import type { CourseProgress, HomeworkItem, StudentPage } from '../types.js';
+import type { CourseProgress, HomeworkItem, ScheduleItem, StudentPage } from '../types.js';
 import { toAssignment } from './catalogueRepository.js';
 
 export async function hasLessonAccess(db: Queryable, userId: string, lessonId: string): Promise<boolean> {
@@ -106,5 +106,67 @@ export async function listHomework(db: Queryable, userId: string): Promise<Homew
     submittedAt: r.submitted_at,
     score: r.score === null ? null : Number(r.score),
     feedback: r.feedback,
+  }));
+}
+
+/**
+ * The student's classes on one day (design Figure 2, "Your schedule").
+ *
+ * The day is `date` in the student's time zone. Classes come from the weekly
+ * course_timetable of the courses the student is enrolled in: for every
+ * timetable row the matching days are generated (in the course's own time zone,
+ * one day extra on each side because the two time zones may differ), turned into
+ * real points in time, and only those that start inside the student's day are kept.
+ * Each class shows the student's next lesson in that course (first one not completed).
+ */
+export async function listSchedule(db: Queryable, userId: string, date: string, timezone: string): Promise<ScheduleItem[]> {
+  const res = await db.query(
+    `WITH day AS (
+       SELECT ($2::date)::timestamp AT TIME ZONE $3 AS starts,
+              ($2::date + 1)::timestamp AT TIME ZONE $3 AS ends
+     ),
+     my_courses AS (
+       SELECT DISTINCT cc.course_id FROM enrolment e
+       JOIN curriculum_course cc ON cc.curriculum_id = e.curriculum_id
+       WHERE e.user_id = $1 AND e.status = 'active'
+     ),
+     classes AS (
+       SELECT t.course_id, t.duration_minutes,
+              (d.local_day::date + t.start_time) AT TIME ZONE t.timezone AS starts_at
+       FROM course_timetable t
+       JOIN my_courses mc ON mc.course_id = t.course_id
+       CROSS JOIN day
+       CROSS JOIN LATERAL generate_series(
+         (day.starts AT TIME ZONE t.timezone)::date - 1,
+         (day.ends AT TIME ZONE t.timezone)::date + 1,
+         interval '1 day') AS d(local_day)
+       WHERE EXTRACT(ISODOW FROM d.local_day) = t.weekday
+     )
+     SELECT c.course_id, c.title, c.teacher_name, cl.starts_at,
+            cl.starts_at + make_interval(mins => cl.duration_minutes) AS ends_at,
+            nl.lesson_id, nl.title AS lesson_title, nl.position
+     FROM classes cl
+     CROSS JOIN day
+     JOIN course c ON c.course_id = cl.course_id
+     LEFT JOIN LATERAL (
+       SELECT l.lesson_id, l.title, x.position
+       FROM course_lesson x JOIN lesson l ON l.lesson_id = x.lesson_id
+       WHERE x.course_id = c.course_id
+         AND NOT EXISTS (SELECT 1 FROM lesson_progress lp WHERE lp.user_id = $1 AND lp.lesson_id = x.lesson_id)
+       ORDER BY x.position LIMIT 1
+     ) nl ON true
+     WHERE cl.starts_at >= day.starts AND cl.starts_at < day.ends
+     ORDER BY cl.starts_at, c.title`,
+    [userId, date, timezone],
+  );
+  return res.rows.map((r) => ({
+    courseId: r.course_id,
+    courseTitle: r.title,
+    teacherName: r.teacher_name,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    lessonId: r.lesson_id,
+    lessonTitle: r.lesson_title,
+    lessonPosition: r.position,
   }));
 }

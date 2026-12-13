@@ -13,7 +13,7 @@ export {
 } from './services/authService.js';
 
 // Pages
-export { getStudentPage } from './services/studentService.js';
+export { getStudentPage, getStudentSchedule } from './services/studentService.js';
 export { getTeacherPage } from './services/teacherService.js';
 
 // Homework: students submit, teachers check

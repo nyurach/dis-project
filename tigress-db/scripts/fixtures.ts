@@ -97,3 +97,19 @@ export async function completeLessons(student: PublicUser, lessonIds: string[]):
     [student.userId, lessonIds],
   );
 }
+
+/** One weekly class of a course: ISO weekday (1 = Monday), local start time 'HH:MM'. */
+export interface TimetableSlot { weekday: number; startTime: string; durationMinutes: number }
+
+/** Writes the weekly class times of a course into every region (catalogue data). */
+export async function insertTimetable(courseId: string, timezone: string, slots: TimetableSlot[]): Promise<void> {
+  if (!slots.length) return;
+  await inEveryRegion(async (tx) => {
+    for (const s of slots) {
+      await tx.query(
+        `INSERT INTO course_timetable (course_id, weekday, start_time, duration_minutes, timezone) VALUES ($1, $2, $3, $4, $5)`,
+        [courseId, s.weekday, s.startTime, s.durationMinutes, timezone],
+      );
+    }
+  });
+}

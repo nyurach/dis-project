@@ -33,8 +33,16 @@ schema and are filled with mock data, but there is no code for creating courses 
    npm run db:stats          # what is stored where
    ```
 
-All seeded accounts have the password `Password123!`, for example
-`aino.nieminen.fi0@example.com` (student, eu), `mariam.karimi.af0@example.com` (student, asia),
+All seeded accounts have the password `Password123!`.
+
+**Demo pair** (they share the course *English 8*, use them to show the homework flow end to end):
+
+| Account | Who | State |
+|---|---|---|
+| `john.smith@tigress.example` | student, Afghanistan (asia), grade 8 | English 8: lesson 1 graded, lesson 2 handed in and waiting for the teacher, lessons 3–6 not started |
+| `emily.thompson@tigress.example` | teacher, Germany (eu), teaches English 8 | reviews English 8 homework from students of all regions, John's included (cross-region) |
+
+Other examples: `aino.nieminen.fi0@example.com` (student, eu), `mariam.karimi.af0@example.com` (student, asia),
 `noor.saleh.iq0@example.com` (student, me), `admin.eu@tigress.example`, `it@tigress.example`.
 
 | Command | What it does |
@@ -51,11 +59,14 @@ To look inside a region: `psql -d tigress_asia -c "SELECT name, surname, country
 
 ## Mock data
 
-- **263 users**: 208 students + 52 teachers from 13 countries (FI, DE, FR, ES, UA, AF, IN, PK, BD, IQ, SY, LB, JO),
-  1 administrator per region, 1 IT staff member. They are created with the real `registerUser`, so each one
-  is stored in their home region
+- **266 users**: 208 students + 52 teachers from 13 countries (FI, DE, FR, ES, UA, AF, IN, PK, BD, IQ, SY, LB, JO),
+  1 administrator per region, 1 IT staff member, and the demo pair above. They are created with the real
+  `registerUser`, so each one is stored in their home region
 - **30 courses** (6 subjects × grades 5–9) with 6 lessons, ~24 materials and 6 assignments each, and
   **5 curricula** (one per grade). This catalogue is written straight into every region (`scripts/fixtures.ts`)
+- **Weekly timetable** (`course_timetable`, also in every region): Monday–Friday, five classes a day per grade
+  at 10:00, 11:00, 12:00, 14:00 and 16:00 (45 min) in the school time zone of the grade's region
+  (eu: Europe/Berlin, asia: Asia/Kolkata, me: Asia/Amman)
 - **~3,800 completed lessons, ~3,400 submissions, ~330 drafts, ~1,000 teacher grades**, spread over the
   3 regions and the 4 hash partitions of each. Submissions and teacher grades go through the real
   `submitHomework` and `gradeSubmission`. Tasks marked `ai` get a stored mock grade (data only)
@@ -75,6 +86,11 @@ To look inside a region: `psql -d tigress_asia -c "SELECT name, surname, country
 `getStudentPage(student)` returns the profile, enrolments, progress per course (lessons done, homework handed in,
 average %) and every homework task with the student's own status, score and feedback. Personal records live
 in the home region and so does a full copy of the catalogue, so the page never needs another database.
+
+`getStudentSchedule(student, date?)` returns the student's classes on one day (design Figure 2, "Your schedule"),
+also from the home region. Only the weekly pattern is stored; the classes of a day are generated from it in SQL
+(`generate_series` over the days, converted from the course's time zone), so the schedule never runs out. The
+day is counted in the student's own time zone, and each class shows the student's next lesson in that course.
 
 ### 3. Submitting homework (`homeworkService.ts`)
 `submitHomework(student, assignmentId, answer)` runs in one transaction in the student's home region:
@@ -123,7 +139,7 @@ try { /* ... */ } catch (err) {
 | Function | Who | What |
 |---|---|---|
 | `registerUser`, `login`, `getUserBySessionToken`, `logout` | anyone | sign-up, login, sessions |
-| `getStudentPage` | student | student page |
+| `getStudentPage`, `getStudentSchedule` | student | student page, classes of one day |
 | `submitHomework`, `getMySubmission` | student | hand in homework, see the result |
 | `getTeacherPage` | teacher | teacher page |
 | `listSubmissionsForReview`, `getSubmissionForReview`, `gradeSubmission` | teacher | check homework from all regions |
@@ -138,6 +154,7 @@ Error codes → HTTP: `VALIDATION` 400, `INVALID_CREDENTIALS` 401, `WRONG_ROLE`/
 sql/directory/                 schema of the global  DB
 sql/regional/001_schema.sql    users, student records
 sql/regional/002_roles.sql     role reference data
+sql/regional/003_timetable.sql weekly class times of courses (catalogue, for the schedule)
 src/config.ts                  regions, country -> region map, connection settings
 src/db/                        connection pools, transactions, region router
 src/auth/                      password hashing (scrypt), e-mail lookup key (HMAC), session tokens

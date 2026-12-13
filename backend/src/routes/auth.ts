@@ -11,19 +11,13 @@
  */
 import { Router } from 'express';
 import {
-  AppError, login, logout, registerUser, REGIONS, type PublicUser, type RegisterInput, type RoleName,
+  AppError, login, logout, registerUser, REGIONS, type RegisterInput, type RoleName,
 } from '../../../tigress-db/src/index.js';
-import { clearSessionCookie, readCookie, requireUser, SESSION_COOKIE, setSessionCookie } from '../http.js';
+import {
+  clearSessionCookie, readCookie, requireUser, SESSION_COOKIE, setSessionCookie, toClientUser,
+} from '../http.js';
 
 export const authRouter = Router();
-
-/** The fields the pages need; internal ones (timestamps, phone, ...) stay on the server. */
-function toClientUser(u: PublicUser) {
-  return {
-    userId: u.userId, role: u.role, name: u.name, surname: u.surname, email: u.email,
-    country: u.country, homeRegion: u.homeRegion, preferredLanguage: u.preferredLanguage, timezone: u.timezone,
-  };
-}
 
 /** Reads an optional string field; empty strings count as "not given". */
 function optionalText(value: unknown): string | undefined {

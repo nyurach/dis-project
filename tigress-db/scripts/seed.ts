@@ -5,11 +5,19 @@
  *                   registered through the REAL registerUser service -> home regions
  *   2. courses      30 courses (6 subjects x grades 5-9), 6 lessons each; catalogue rows are
  *                   written directly into EVERY region (full copy, see fixtures.ts)
- *   3. curricula    one per grade, also in every region
+ *   3. curricula    one per grade, also in every region; weekly class times (timetable) of
+ *                   every course, also in every region
  *   4. students     enrolments and completed lessons (home region); homework handed in through
  *                   the REAL submitHomework service; some drafts; tasks marked 'ai' get a mock
  *                   automatic grade (data only, there is no AI grader in this prototype)
  *   5. teachers     grade submissions from all regions through the REAL review services
+ *
+ * Demo pair for showing the homework flow end to end (both share the course "English 8"):
+ *   john.smith@tigress.example      student, Afghanistan (asia), grade 8. In English 8 lesson 1 is
+ *                                   graded, lesson 2 is handed in and waits for the teacher, lessons
+ *                                   3-6 are not started yet (ready to submit in a demo).
+ *   emily.thompson@tigress.example  teacher, Germany (eu), teaches English 8: she reviews homework
+ *                                   from students of all regions, including John's.
  *
  * Usage:  npm run db:reset && npm run db:seed   [-- --per-country=20]
  * Random choices use a fixed seed, so every run produces the same kind of data.
@@ -20,13 +28,34 @@ import {
   AppError, closeAllPools, findUserByEmailInternal, gradeSubmission, listSubmissionsForReview, regionPool, REGIONS,
   registerUser, submitHomework, type PublicUser, type RegisterInput, type RoleName,
 } from '../src/index.js';
-import { completeLessons, enrolStudent, insertCourse, insertCurriculum, type CreatedCourse, type LessonSpec } from './fixtures.js';
+import {
+  completeLessons, enrolStudent, insertCourse, insertCurriculum, insertTimetable, type CreatedCourse, type LessonSpec, type TimetableSlot,
+} from './fixtures.js';
 import { COUNTRIES, FILLER, GRADES, SUBJECTS, TEACHER_FEEDBACK } from './seed-data.js';
 import { printStats } from './stats.js';
 
 const PASSWORD = 'Password123!';
 const perCountryArg = process.argv.find((a) => a.startsWith('--per-country='));
 const PER_COUNTRY = perCountryArg ? Number(perCountryArg.split('=')[1]) : 20;
+
+/** Demo accounts (see the header comment). They share the course DEMO_SUBJECT DEMO_GRADE. */
+const DEMO_STUDENT: RegisterInput = {
+  email: 'john.smith@tigress.example', password: PASSWORD, role: 'student', name: 'John', surname: 'Smith',
+  country: 'AF', birthDate: '2011-03-15', gender: 'male', preferredLanguage: 'en', timezone: 'Asia/Kabul',
+};
+const DEMO_TEACHER: RegisterInput = {
+  email: 'emily.thompson@tigress.example', password: PASSWORD, role: 'teacher', name: 'Emily', surname: 'Thompson',
+  country: 'DE', birthDate: '1986-06-02', gender: 'female', preferredLanguage: 'en', timezone: 'Europe/Berlin',
+};
+const DEMO_GRADE = 8;
+const DEMO_SUBJECT = 'English';
+/** Lessons of the demo course that John has completed (and handed in homework for). */
+const DEMO_LESSONS_DONE = 2;
+
+/** School time zone of each region: class times of a grade are set in its curriculum's region. */
+const SCHOOL_TIMEZONE: Record<string, string> = { eu: 'Europe/Berlin', asia: 'Asia/Kolkata', me: 'Asia/Amman' };
+/** Daily class start times (45 min each), as in design Figure 2. */
+const CLASS_TIMES = ['10:00', '11:00', '12:00', '14:00', '16:00'];
 
 // ---------------------------------------------------------- deterministic random --
 
@@ -83,6 +112,7 @@ function buildPeople(): RegisterInput[] {
   for (const [email, role, name, surname, country] of staff) {
     people.push({ email, password: PASSWORD, role, name, surname, country, preferredLanguage: 'en' });
   }
+  people.push(DEMO_STUDENT, DEMO_TEACHER);
   return people;
 }
 
@@ -132,11 +162,12 @@ function buildCourseLessons(subject: string, grade: number, region: string, lang
   });
 }
 
-async function seedCourses(teachers: PublicUser[]): Promise<Map<number, CreatedCourse[]>> {
+async function seedCourses(teachers: PublicUser[], demoTeacher: PublicUser): Promise<Map<number, CreatedCourse[]>> {
   const byGrade = new Map<number, CreatedCourse[]>(GRADES.map((g) => [g, []]));
   const plan = GRADES.flatMap((grade) => Object.keys(SUBJECTS).map((subject) => ({ grade, subject })));
   await inBatches(plan, 6, async ({ grade, subject }, k) => {
-    const teacher = teachers[(k * 7) % teachers.length]; // spreads courses over teachers of all regions
+    // Spreads courses over teachers of all regions; the demo course goes to the demo teacher.
+    const teacher = grade === DEMO_GRADE && subject === DEMO_SUBJECT ? demoTeacher : teachers[(k * 7) % teachers.length];
     const course = await insertCourse(teacher, {
       title: `${subject} ${grade}`,
       description: `${subject} for grade ${grade}. Taught by ${teacher.name} ${teacher.surname}.`,
@@ -144,7 +175,29 @@ async function seedCourses(teachers: PublicUser[]): Promise<Map<number, CreatedC
     });
     byGrade.get(grade)!.push(course);
   });
+  // Batches finish in any order: sort so the timetable below is the same on every run.
+  for (const list of byGrade.values()) list.sort((a, b) => a.title.localeCompare(b.title));
   return byGrade;
+}
+
+/**
+ * Weekly class times: Monday to Friday, five of the grade's six courses each day
+ * (a different one is free each day), at CLASS_TIMES in the school time zone.
+ */
+async function seedTimetables(coursesByGrade: Map<number, CreatedCourse[]>, timezoneByGrade: Map<number, string>): Promise<number> {
+  let slots = 0;
+  for (const [grade, courses] of coursesByGrade) {
+    const perCourse = new Map(courses.map((c) => [c.courseId, [] as TimetableSlot[]]));
+    for (let weekday = 1; weekday <= 5; weekday++) {
+      const today = courses.filter((_, s) => (s + weekday) % courses.length !== 0);
+      today.forEach((c, slot) => perCourse.get(c.courseId)!.push({ weekday, startTime: CLASS_TIMES[slot % CLASS_TIMES.length], durationMinutes: 45 }));
+    }
+    for (const [courseId, list] of perCourse) {
+      await insertTimetable(courseId, timezoneByGrade.get(grade)!, list);
+      slots += list.length;
+    }
+  }
+  return slots;
 }
 
 // ------------------------------------------------------- 4. student activity --
@@ -191,50 +244,79 @@ async function saveMockDraft(student: PublicUser, assignmentId: string, answer: 
   );
 }
 
+type Totals = { submitted: number; drafts: number; completed: number };
+
+/**
+ * One student in one course: completes the first `done` lessons and hands in their
+ * homework (each with probability `submitRate`); sometimes starts a draft for the next one.
+ */
+async function studyCourse(
+  student: PublicUser, course: CreatedCourse, done: number, diligence: number, totals: Totals,
+  { submitRate = 0.9, draftRate = 0.3 } = {},
+): Promise<void> {
+  await completeLessons(student, course.lessons.slice(0, done).map((l) => l.lessonId));
+  totals.completed += done;
+  for (let n = 0; n < course.lessons.length; n++) {
+    const lesson = course.lessons[n];
+    const keyPoints = SUBJECTS[course.title.replace(/ \d+$/, '')][n][1];
+    if (n < done) {
+      for (const a of lesson.assignments) {
+        if (rand() < submitRate) {
+          const answer = buildAnswer(lesson.title, keyPoints, diligence);
+          const sent = await submitHomework(student, a.assignmentId, answer);
+          if (a.checkingMode === 'ai') await saveMockAutoGrade(student, sent.submissionId, mockAutoGrade(answer, keyPoints, a.maxScore));
+          totals.submitted++;
+        }
+      }
+    } else if (n === done && rand() < draftRate) {
+      // Homework started for the next lesson but not sent yet (e.g. written offline).
+      await saveMockDraft(student, lesson.assignments[0].assignmentId, `Draft: ${pick(FILLER)}`);
+      totals.drafts++;
+    }
+  }
+}
+
 async function seedStudentActivity(
   students: PublicUser[],
   curriculumByGrade: Map<number, string>,
   coursesByGrade: Map<number, CreatedCourse[]>,
-): Promise<{ submitted: number; drafts: number; completed: number }> {
-  const totals = { submitted: 0, drafts: 0, completed: 0 };
+): Promise<Totals> {
+  const totals: Totals = { submitted: 0, drafts: 0, completed: 0 };
   await inBatches(students, 8, async (student, i) => {
     const grade = GRADES[i % GRADES.length];
     await enrolStudent(student, curriculumByGrade.get(grade)!);
     const diligence = 0.3 + rand() * 0.7; // how good this student's answers are
     for (const course of coursesByGrade.get(grade)!) {
-      const done = randInt(0, course.lessons.length);
-      await completeLessons(student, course.lessons.slice(0, done).map((l) => l.lessonId));
-      totals.completed += done;
-      for (let n = 0; n < course.lessons.length; n++) {
-        const lesson = course.lessons[n];
-        const keyPoints = SUBJECTS[course.title.replace(/ \d+$/, '')][n][1];
-        if (n < done) {
-          for (const a of lesson.assignments) {
-            if (rand() < 0.9) {
-              const answer = buildAnswer(lesson.title, keyPoints, diligence);
-              const sent = await submitHomework(student, a.assignmentId, answer);
-              if (a.checkingMode === 'ai') await saveMockAutoGrade(student, sent.submissionId, mockAutoGrade(answer, keyPoints, a.maxScore));
-              totals.submitted++;
-            }
-          }
-        } else if (n === done && rand() < 0.3) {
-          // Homework started for the next lesson but not sent yet (e.g. written offline).
-          await saveMockDraft(student, lesson.assignments[0].assignmentId, `Draft: ${pick(FILLER)}`);
-          totals.drafts++;
-        }
-      }
+      await studyCourse(student, course, randInt(0, course.lessons.length), diligence, totals);
     }
   });
   return totals;
 }
 
+/**
+ * The demo student: grade 8 like the others, but a fixed state in the demo course:
+ * lesson 1 (automatic check) graded, lesson 2 (teacher check) waiting for the demo
+ * teacher, the rest not started. Other courses get normal random activity.
+ */
+async function seedDemoStudent(student: PublicUser, curriculumId: string, courses: CreatedCourse[], totals: Totals): Promise<void> {
+  await enrolStudent(student, curriculumId);
+  for (const course of courses) {
+    if (course.title === `${DEMO_SUBJECT} ${DEMO_GRADE}`) {
+      await studyCourse(student, course, DEMO_LESSONS_DONE, 0.9, totals, { submitRate: 1, draftRate: 0 });
+    } else {
+      await studyCourse(student, course, randInt(1, course.lessons.length - 1), 0.8, totals);
+    }
+  }
+}
+
 // -------------------------------------------------------------- 5. reviewing --
 
-async function seedTeacherReviews(teachers: PublicUser[]): Promise<number> {
+async function seedTeacherReviews(teachers: PublicUser[], keepWaitingFor: string): Promise<number> {
   let graded = 0;
   for (const teacher of teachers) {
     const { items } = await listSubmissionsForReview(teacher, { filter: 'to_review', limit: 1000 });
     for (const item of items) {
+      if (item.studentId === keepWaitingFor) continue; // the demo student's work stays "to review"
       if (rand() < 0.7) {
         const score = Math.round(item.maxScore * (0.4 + rand() * 0.6));
         await gradeSubmission(teacher, item.region, item.submissionId, { score, feedback: pick(TEACHER_FEEDBACK) });
@@ -259,34 +341,42 @@ async function main() {
   console.time('seed');
   console.log('1/5 registering users (routed to their home regions)...');
   const users = await seedUsers();
-  const teachers = users.filter((u) => u.role === 'teacher');
-  const students = users.filter((u) => u.role === 'student');
+  const demoStudent = users.find((u) => u.email === DEMO_STUDENT.email)!;
+  const demoTeacher = users.find((u) => u.email === DEMO_TEACHER.email)!;
+  const isDemo = (u: PublicUser) => u === demoStudent || u === demoTeacher;
+  const teachers = users.filter((u) => u.role === 'teacher' && !isDemo(u));
+  const students = users.filter((u) => u.role === 'student' && !isDemo(u));
   const admins = users.filter((u) => u.role === 'administrator');
   console.log(`    ${students.length} students, ${teachers.length} teachers, ${admins.length} admins`);
 
   console.log('2/5 courses of teachers from all regions, copied into every regional database...');
-  const coursesByGrade = await seedCourses(teachers);
+  const coursesByGrade = await seedCourses(teachers, demoTeacher);
   console.log(`    ${[...coursesByGrade.values()].flat().length} courses`);
 
-  console.log('3/5 one curriculum per grade, copied into every regional database...');
+  console.log('3/5 one curriculum per grade and the weekly timetable, copied into every regional database...');
   const curriculumByGrade = new Map<number, string>();
+  const timezoneByGrade = new Map<number, string>();
   for (const [i, grade] of GRADES.entries()) {
     const region = REGIONS[i % REGIONS.length].code;
     curriculumByGrade.set(grade, await insertCurriculum(grade, coursesByGrade.get(grade)!.map((x) => x.courseId), region));
+    timezoneByGrade.set(grade, SCHOOL_TIMEZONE[region]);
   }
+  console.log(`    ${await seedTimetables(coursesByGrade, timezoneByGrade)} weekly classes`);
 
   console.log('4/5 students enrol, study and hand in homework...');
   const activity = await seedStudentActivity(students, curriculumByGrade, coursesByGrade);
+  await seedDemoStudent(demoStudent, curriculumByGrade.get(DEMO_GRADE)!, coursesByGrade.get(DEMO_GRADE)!, activity);
   console.log(`    ${activity.completed} lessons completed, ${activity.submitted} submissions, ${activity.drafts} drafts`);
 
   console.log('5/5 teachers review submissions from all regions...');
-  console.log(`    ${await seedTeacherReviews(teachers)} submissions graded by teachers`);
+  console.log(`    ${await seedTeacherReviews([...teachers, demoTeacher], demoStudent.userId)} submissions graded by teachers`);
   console.timeEnd('seed');
 
   await printStats();
   const example = (country: string, role: RoleName) => users.find((u) => u.country === country && u.role === role)!;
   console.log('\nExample logins (password for all accounts: Password123!)');
   console.table([
+    demoStudent, demoTeacher,
     example('FI', 'student'), example('AF', 'student'), example('IQ', 'student'),
     example('IN', 'teacher'), admins[0], users.find((u) => u.role === 'it_staff')!,
   ].map((u) => ({ email: u.email, role: u.role, region: u.homeRegion })));

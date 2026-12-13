@@ -42,6 +42,18 @@ export function clearSessionCookie(res: Response): void {
 }
 
 /**
+ * The user fields the pages need; internal ones (timestamps, phone, ...) stay
+ * on the server. Used by every route that sends a user to the browser.
+ */
+export function toClientUser(u: PublicUser) {
+  return {
+    userId: u.userId, role: u.role, name: u.name, surname: u.surname, email: u.email,
+    country: u.country, homeRegion: u.homeRegion, birthDate: u.birthDate,
+    preferredLanguage: u.preferredLanguage, timezone: u.timezone,
+  };
+}
+
+/**
  * Finds the logged-in user of a request from the session cookie.
  * @returns the user, or null if there is no valid session
  */
