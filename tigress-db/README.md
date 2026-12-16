@@ -80,7 +80,8 @@ in the home region and so does a full copy of the catalogue, so the page never n
 `submitHomework(student, assignmentId, answer)` runs in one transaction in the student's home region:
 check enrolment and deadline, lock the student's existing submission (`FOR UPDATE`) so double clicks can't
 create two, then insert it or update it (a draft, or an answer not graded yet). The row goes into one of the 4
-hash partitions of `submission` (by `user_id`). `getMySubmission` returns it with its grade.
+hash partitions of `submission` (by `user_id`). `getMySubmission` returns one submission with its grade;
+`listMySubmissions` returns the student's submitted and reviewed work, newest first.
 
 ### 4. Teacher page and checking homework (`teacherService.ts`, `homeworkService.ts`)
 - `getTeacherPage(teacher)` returns the profile and the teacher's courses (home region) with how many
@@ -110,6 +111,7 @@ const actor = await getUserBySessionToken(tokenFromCookie);   // null -> 401
 // Services take the actor first and check its role themselves
 const studentPage = await getStudentPage(actor);              // or getTeacherPage(actor)
 const result = await submitHomework(actor, assignmentId, answerText);
+const mySubmissions = await listMySubmissions(actor);
 const { items, unavailableRegions } = await listSubmissionsForReview(actor, { filter: 'to_review', search: 'Noor' });
 await gradeSubmission(actor, items[0].region, items[0].submissionId, { score: 17, feedback: 'Good work' });
 
@@ -124,7 +126,7 @@ try { /* ... */ } catch (err) {
 |---|---|---|
 | `registerUser`, `login`, `getUserBySessionToken`, `logout` | anyone | sign-up, login, sessions |
 | `getStudentPage` | student | student page |
-| `submitHomework`, `getMySubmission` | student | hand in homework, see the result |
+| `submitHomework`, `getMySubmission`, `listMySubmissions` | student | hand in homework, see one result or submission history |
 | `getTeacherPage` | teacher | teacher page |
 | `listSubmissionsForReview`, `getSubmissionForReview`, `gradeSubmission` | teacher | check homework from all regions |
 | `cleanupStaleReservations` | system | repair half-finished sign-ups |

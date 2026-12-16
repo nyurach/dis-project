@@ -1,6 +1,6 @@
 import {
   closeAllPools, getMySubmission, getStudentPage, getSubmissionForReview, getTeacherPage, gradeSubmission,
-  listSubmissionsForReview, regionPool, submitHomework, type PublicUser, type RegionCode, type StudentPage,
+  listMySubmissions, listSubmissionsForReview, regionPool, submitHomework, type PublicUser, type RegionCode, type StudentPage,
 } from '../src/index.js';
 import { loginSeeded, step } from './demo-helpers.js';
 
@@ -33,6 +33,10 @@ async function main() {
   console.log(`Task: ${task.instructions}`);
   const sent = await submitHomework(student, task.assignmentId, 'Here is my example from home: my family uses this every day.');
   console.log(`-> status "${sent.status}", stored in region "${sent.region}", submission ${sent.submissionId}`);
+  const history = await listMySubmissions(student);
+  const saved = history.find((submission) => submission.submissionId === sent.submissionId);
+  if (!saved || saved.answer !== sent.answer) throw new Error('Submitted homework was not saved and readable from the database');
+  console.log(`-> database read-back confirmed: ${saved.submissionId}`);
 
   // Who teaches the course?
   const { teacher_id, publishing_region } = (await regionPool(student.homeRegion).query(

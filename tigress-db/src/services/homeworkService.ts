@@ -72,6 +72,17 @@ export async function getMySubmission(actor: PublicUser, assignmentId: string): 
   return readRegion(actor.homeRegion, (db) => subs.findOwnSubmissionView(db, actor.homeRegion, actor.userId, assignmentId));
 }
 
+/**
+ * Lists the student's submitted and reviewed homework, newest first.
+ * @returns saved submissions from the student's home-region database
+ * @throws AppError FORBIDDEN | DB_UNAVAILABLE
+ */
+export async function listMySubmissions(actor: PublicUser, limit = 100): Promise<SubmissionView[]> {
+  requireRole(actor, ['student'], 'view own homework');
+  const boundedLimit = Math.min(Math.max(Math.trunc(limit), 1), 500);
+  return readRegion(actor.homeRegion, (db) => subs.listOwnSubmissions(db, actor.homeRegion, actor.userId, boundedLimit));
+}
+
 // ----------------------------------------------------------------- teacher --
 
 /**

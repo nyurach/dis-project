@@ -18,7 +18,7 @@ export { getTeacherPage } from './services/teacherService.js';
 
 // Homework: students submit, teachers check
 export {
-  submitHomework, getMySubmission,
+  submitHomework, getMySubmission, listMySubmissions,
   listSubmissionsForReview, getSubmissionForReview, gradeSubmission,
 } from './services/homeworkService.js';
 

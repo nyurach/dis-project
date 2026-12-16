@@ -1,0 +1,28 @@
+:root { --ink: #1d2b53; --paper: #fbfcff; --line: #cbd5ee; --accent: #2f55d4; --ok: #176b45; --bad: #a8261d; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 'Atkinson Hyperlegible', system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem; }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--ink); }
+ul { list-style: none; padding: 0; }
+li { padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+label { display: block; margin: 0.6rem 0; }
+input, textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 0.4rem; border: 1px solid var(--line); border-radius: 4px; }
+button { font: inherit; background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: 0.45rem 0.9rem; margin: 0.4rem 0.5rem 0 0; cursor: pointer; }
+button.plain { background: none; color: var(--accent); }
+progress { width: 100%; accent-color: var(--accent); }
+blockquote { margin: 0; padding-left: 0.8rem; border-left: 3px solid var(--line); }
+.muted { opacity: 0.7; }
+.done { color: var(--ok); }
+.error { color: var(--bad); }
+nav { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; padding: 0.6rem 1rem; border-bottom: 3px solid var(--ink); }
+nav button { margin: 0 0 0 auto; }
+a { color: var(--accent); }
+nav a.active { font-weight: 700; text-decoration-thickness: 3px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.8rem; }
+.card { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.9rem; border: 1px solid var(--line); border-top: 6px solid var(--accent); border-radius: 6px; color: var(--ink); text-decoration: none; }
+select { display: block; font: inherit; padding: 0.4rem; }
+.table-wrap { max-width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.9rem; }
+td { overflow-wrap: anywhere; }
+.submission-answer { max-width: 24rem; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -152,6 +152,23 @@ export async function findOwnSubmissionView(
   return res.rows[0] ? toView(region, res.rows[0]) : null;
 }
 
+export async function listOwnSubmissions(
+  db: Queryable, region: RegionCode, userId: string, limit: number,
+): Promise<SubmissionView[]> {
+  const res = await db.query(
+    `SELECT * FROM (
+      SELECT DISTINCT ON (own_submission.submission_id) own_submission.*
+       FROM (${SELECT_VIEW}) AS own_submission
+       WHERE own_submission.student_id = $1 AND own_submission.status <> 'draft'
+       ORDER BY own_submission.submission_id, own_submission.course_id
+     ) AS own_submissions
+     ORDER BY submitted_at DESC
+     LIMIT $2`,
+    [userId, limit],
+  );
+  return res.rows.map((r) => toView(region, r));
+}
+
 export async function findSubmissionView(db: Queryable, region: RegionCode, submissionId: string): Promise<SubmissionView | null> {
   const res = await db.query(`${SELECT_VIEW} WHERE s.submission_id = $1`, [submissionId]);
   return res.rows[0] ? toView(region, res.rows[0]) : null;
