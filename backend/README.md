@@ -23,6 +23,12 @@ Try it with the demo pair (password `Password123!`), who share the course Englis
 `john.smith@tigress.example` (student, Afghanistan) and `emily.thompson@tigress.example` (teacher, Germany).
 John has English 8 homework that waits for Emily's grade, and homework he has not started yet.
 
+While it runs, the backend also copies published course content between the regional databases every 5 seconds
+(`REPLICATION_INTERVAL_MS` changes the pause; see section 5 of the [tigress-db README](../tigress-db/README.md)).
+
+To show replication in the browser, make the pause longer: `REPLICATION_INTERVAL_MS=15000 npm start`. Emily (Europe)
+renames a lesson on her page; John (Asia, in a private window) keeps seeing the old name until the next run.
+
 ## Pages
 
 | URL | File | What it does |
@@ -30,20 +36,15 @@ John has English 8 homework that waits for Emily's grade, and homework he has no
 | `/login` | `frontend/login.html`, `js/login.js` | Login (design Figure 1): role, e-mail, password, keep me signed in |
 | `/signup` | `frontend/signup.html`, `js/signup.js` | Sign-up; the account is created in the region of the chosen country |
 | `/student` | `frontend/student.html`, `js/student.js` | Student page (design Figure 2): information, AI Tutor (button opens a "coming soon" page), progress per course, homework list with filter tabs, schedule of one day with previous / next day |
-| `/teacher` | `frontend/teacher.html`, `js/teacher.js` | Teacher page: information, homework waiting for a grade (all regions), the teacher's courses |
+| `/teacher` | `frontend/teacher.html`, `js/teacher.js` | Teacher page: information, homework waiting for a grade (all regions), the teacher's courses; "Lessons" opens the lessons of a course, where a lesson can be renamed |
+| `/student/homework/<assignmentId>` | `frontend/homework.html`, `js/homework.js` | One homework task (design Figure 5): write and hand in the answer, change it until it is graded, see the grade and feedback |
+| `/teacher/review` (`?course=<courseId>`) | `frontend/review.html`, `js/review.js` | Homework review (design Figure 6): submissions from all regions with tabs and search, the answer, earlier feedback, grading form |
 | `/home` | | Only a redirect: to `/student` or `/teacher` by role, or to `/login` |
-| any other address | `frontend/not-found.html`, `js/not-found.js` | 404 page. For the planned pages (`/student/homework/...`, `/teacher/review`, `/student/ai-tutor`) it says what they will do ("coming soon"); otherwise "page not found" |
+| any other address | `frontend/not-found.html`, `js/not-found.js` | 404 page. For `/student/ai-tutor` (planned, not in the prototype) it says what the page will do ("coming soon"); otherwise "page not found" |
 
 `/login` and `/signup` redirect to `/home` when already logged in. `/student` and `/teacher` redirect to `/login`
 without a session, and to the user's own page when the role does not match.
 "Forgot password" and "Continue with Google" are shown as in the design but are not part of the prototype.
-
-**Links to the pages that are built separately** (until they exist they show the "coming soon" page;
-when you add the real page, register its route in `server.ts` before the 404 handler):
-- every homework row on the student page links to `/student/homework/<assignmentId>` (submit homework);
-- "Review homework" on the teacher page links to `/teacher/review`, each course's "Review" button to
-  `/teacher/review?course=<courseId>` (check homework, design Figure 6).
-
 
 ## API
 
@@ -56,6 +57,13 @@ when you add the real page, register its route in `server.ts` before the 404 han
 | `GET /api/auth/me` | | `{ user }` or `401` |
 | `GET /api/student/page` | | `{ profile, enrolments, courses, homework }` (student only, else `403`) |
 | `GET /api/student/schedule?date=YYYY-MM-DD` | | `{ date, timezone, classes: [{ courseTitle, teacherName, startsAt, endsAt, lessonTitle, lessonPosition, ... }] }` (student only; default date: today in the student's time zone) |
+| `GET /api/student/homework/:assignmentId` | | `{ assignment, lessonTitle, courseTitle, teacherName, submission }` (`submission` is null when not started) |
+| `POST /api/student/homework/:assignmentId` | `{ answer }` | the stored submission; `409` after the deadline or when already graded |
+| `GET /api/teacher/reviews?filter=&search=` | | `{ items, unavailableRegions }`; filter: `to_review` (default), `reviewed`, `all` |
+| `GET /api/teacher/reviews/:region/:id` | | `{ submission, previous }` (previous = earlier graded work of this student) |
+| `POST /api/teacher/reviews/:region/:id/grade` | `{ score, feedback?, answerVersion? }` | the graded submission; `409` if the student changed the answer after the teacher opened it (`answerVersion` = its `updatedAt`) |
+| `GET /api/teacher/courses/:courseId/lessons` | | `{ lessons: [{ lessonId, position, title }] }` |
+| `POST /api/teacher/lessons/:lessonId` | `{ title }` | `{ lessonId, title }`; other regions get the new title with the next replication run |
 | `GET /api/teacher/page` | | `{ profile, courses, toReview, unavailableRegions }` (teacher only, else `403`) |
 
 `user` and `profile` = `{ userId, role, name, surname, email, country, homeRegion, birthDate, preferredLanguage, timezone }`.
@@ -70,7 +78,7 @@ cannot read it. With "keep me signed in" the cookie lasts 30 days, otherwise unt
 (the session itself expires after 12 h). Because the token starts with the region, every later request
 goes straight to the user's regional database without asking the directory.
 
-## Adding your routes (homework, ...)
+## Adding routes
 
 1. Create `src/routes/<feature>.ts` with an Express `Router`.
 2. Protect routes with `requireUser` from `src/http.ts`. The logged-in user is then in `res.locals.user`,
@@ -95,6 +103,8 @@ backend/src/env.ts          loads tigress-db/.env (first import)
 backend/src/http.ts         session cookie, requireUser middleware, error handler
 backend/src/routes/auth.ts  sign-up / login / logout / me / countries
 backend/src/routes/pages.ts student page, schedule and teacher page data
+backend/src/routes/homework.ts submit homework (student), review and grade (teacher)
+backend/src/routes/courses.ts lessons of a teacher's course, rename a lesson
 frontend/css/styles.css     shared styles
 frontend/js/api.js          fetch helper, alerts, password toggle, country names
 frontend/js/layout.js       header (name, logout), subject icons, dates for the student / teacher pages

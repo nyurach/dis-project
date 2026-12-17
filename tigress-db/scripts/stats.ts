@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { closeAllPools, directoryPool, regionPool, REGIONS } from '../src/index.js';
+import { closeAllPools, directoryPool, getCatalogueChecksums, regionPool, REGIONS } from '../src/index.js';
 
 const COUNT_QUERY = `
   SELECT
@@ -32,6 +32,9 @@ export async function printStats(): Promise<void> {
   }
   console.log('\nRows per regional database (users and their records: home region only; catalogue: full copy everywhere)');
   console.table(rows);
+  const checksums = await getCatalogueChecksums();
+  const known = Object.values(checksums).filter((c) => c !== null);
+  console.log(`Catalogue copies: ${new Set(known).size <= 1 ? 'identical' : 'DIFFERENT (replication still has to run)'}`, checksums);
   console.log('Submissions per region by status and by hash partition');
   console.table(submissions);
 

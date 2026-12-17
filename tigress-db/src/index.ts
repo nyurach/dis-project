@@ -18,9 +18,15 @@ export { getTeacherPage } from './services/teacherService.js';
 
 // Homework: students submit, teachers check
 export {
-  submitHomework, getMySubmission,
+  getHomework, submitHomework, getMySubmission,
   listSubmissionsForReview, getSubmissionForReview, gradeSubmission,
 } from './services/homeworkService.js';
+
+// Catalogue: change course content, copy it to the other regions
+export { listCourseLessons, renameLesson } from './services/catalogueService.js';
+export {
+  replicateCatalogue, startReplicator, getCatalogueChecksums, type ReplicationReport,
+} from './services/replicationService.js';
 
 // Infrastructure
 export { regionForCountry } from './db/regionRouter.js';

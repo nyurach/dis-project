@@ -11,6 +11,8 @@
     "db:stats": "tsx scripts/stats.ts",
     "demo": "tsx scripts/demo.ts",
     "demo:homework": "tsx scripts/demo-homework.ts",
+    "db:replicate": "tsx scripts/replicate.ts",
+    "demo:replication": "tsx scripts/demo-replication.ts",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

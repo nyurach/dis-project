@@ -5,7 +5,8 @@ The backend (HTTP API) and frontend should call the functions exported from `src
 
 Implemented features: **sign-up, login, the student page, the teacher page, submitting homework (student) and
 checking homework (teacher)**. Courses, curricula, learning materials and the AI-checking fields exist in the
-schema and are filled with mock data, but there is no code for creating courses or grading with AI.
+schema and are filled with mock data. Teachers can rename a lesson; there is no other course editing and no AI grading.
+The catalogue is **replicated asynchronously** between the regions (section 5).
 
 ```
  frontend  ──►  backend (HTTP routes)  ──►  tigress-db services  ──►  repositories (SQL)  ──►  databases
@@ -53,6 +54,8 @@ Other examples: `aino.nieminen.fi0@example.com` (student, eu), `mariam.karimi.af
 | `npm run db:stats` | Row counts per region and hash partition, global directory |
 | `npm run demo` | Scenario: sign-up and login with region routing |
 | `npm run demo:homework` | Scenario: student page, submit homework, teacher page, cross-region review and grading |
+| `npm run db:replicate` | Runs the catalogue replicator once (the backend does this every 5 seconds) |
+| `npm run demo:replication` | Scenario: a lesson changes in Europe, Asia sees it after the replicator has run (stop the backend first) |
 | `npm run typecheck` | TypeScript type check |
 
 To look inside a region: `psql -d tigress_asia -c "SELECT name, surname, country FROM app_user LIMIT 10;"`
@@ -63,8 +66,9 @@ To look inside a region: `psql -d tigress_asia -c "SELECT name, surname, country
   1 administrator per region, 1 IT staff member, and the demo pair above. They are created with the real
   `registerUser`, so each one is stored in their home region
 - **30 courses** (6 subjects × grades 5–9) with 6 lessons, ~24 materials and 6 assignments each, and
-  **5 curricula** (one per grade). This catalogue is written straight into every region (`scripts/fixtures.ts`)
-- **Weekly timetable** (`course_timetable`, also in every region): Monday–Friday, five classes a day per grade
+  **5 curricula** (one per grade). Each is published in one region (`scripts/fixtures.ts`) and
+  copied to the others by the real replicator
+- **Weekly timetable** (`course_timetable`, part of the course, replicated with it): Monday–Friday, five classes a day per grade
   at 10:00, 11:00, 12:00, 14:00 and 16:00 (45 min) in the school time zone of the grade's region
   (eu: Europe/Berlin, asia: Asia/Kolkata, me: Asia/Amman)
 - **~3,800 completed lessons, ~3,400 submissions, ~330 drafts, ~1,000 teacher grades**, spread over the
@@ -106,8 +110,32 @@ hash partitions of `submission` (by `user_id`). `getMySubmission` returns it wit
   in parallel and the results merged. An unreachable region is listed in `unavailableRegions` instead of
   failing the page.
 - `getSubmissionForReview(teacher, item.region, id)` opens one submission with the student's earlier graded work.
-- `gradeSubmission(teacher, item.region, id, { score, feedback })` locks the submission and writes the grade
-  into the **student's** region. Regrading is allowed; the student can no longer change a graded answer.
+- `gradeSubmission(teacher, item.region, id, { score, feedback, answerVersion })` locks the submission and writes
+  the grade into the **student's** region. `answerVersion` is the `updatedAt` the teacher saw: if the student has
+  changed the answer since, the grade is refused with `CONFLICT`. Regrading is allowed; the student can no longer change a graded answer.
+
+### 5. Replication of the catalogue (`replicationService.ts`)
+Design section 6: published course information is replicated lazily (asynchronously) between regions.
+
+```
+ publishing region (primary copy)                 other regions
+ change course + version  \  one     replicator   write course       \  one
+ add to catalogue_change  /  transaction  ──►     save its position  /  transaction
+```
+
+- **What**: courses (with lessons, materials, assignments, timetable) and curricula. Personal data is never copied.
+- **Publishing** (`renameLesson`, the seed) writes only to the publishing region and never waits for another one.
+- **Replicator** (`replicateCatalogue`, started by the backend with `startReplicator`) reads the change log of every
+  region and copies the changed course to the others. Until then they show the previous version: **eventual consistency**.
+- **No conflicts**: a course is only changed in its publishing region.
+- **Failures**: `replication_position` is saved together with the copied rows, so nothing is lost or applied half. A
+  region that was down continues from its position. Applying a change twice is harmless, because only a newer
+  `version` is written.
+- **Order**: a curriculum waits until all its courses have arrived.
+- **Check**: `npm run db:stats` compares a checksum of the catalogue in every region.
+
+To see an outage without stopping anything, point one region at a wrong address for a single command:
+`DB_URL_ASIA=postgres://x:x@localhost:1/none npm run db:replicate`. Run it again without the prefix to catch up.
 
 ## Using it from the backend
 
@@ -140,9 +168,11 @@ try { /* ... */ } catch (err) {
 |---|---|---|
 | `registerUser`, `login`, `getUserBySessionToken`, `logout` | anyone | sign-up, login, sessions |
 | `getStudentPage`, `getStudentSchedule` | student | student page, classes of one day |
-| `submitHomework`, `getMySubmission` | student | hand in homework, see the result |
+| `getHomework`, `submitHomework`, `getMySubmission` | student | open a task, hand in homework, see the result |
 | `getTeacherPage` | teacher | teacher page |
 | `listSubmissionsForReview`, `getSubmissionForReview`, `gradeSubmission` | teacher | check homework from all regions |
+| `listCourseLessons`, `renameLesson` | teacher | lessons of an own course, change a lesson's title (replicated) |
+| `replicateCatalogue`, `startReplicator`, `getCatalogueChecksums` | system | copy catalogue changes between regions, compare the copies |
 | `cleanupStaleReservations` | system | repair half-finished sign-ups |
 
 Error codes → HTTP: `VALIDATION` 400, `INVALID_CREDENTIALS` 401, `WRONG_ROLE`/`FORBIDDEN`/`NOT_ENROLLED` 403,
@@ -155,13 +185,14 @@ sql/directory/                 schema of the global  DB
 sql/regional/001_schema.sql    users, student records
 sql/regional/002_roles.sql     role reference data
 sql/regional/003_timetable.sql weekly class times of courses (catalogue, for the schedule)
+sql/regional/004_replication.sql change log and replication position
 src/config.ts                  regions, country -> region map, connection settings
 src/db/                        connection pools, transactions, region router
 src/auth/                      password hashing (scrypt), e-mail lookup key (HMAC), session tokens
-src/repositories/              SQL only: directory, users, sessions, catalogue (read-only), student page, submissions
-src/services/                  auth, student page, teacher page, homework: rules, roles, transactions, cross-region logic
+src/repositories/              SQL only: directory, users, sessions, catalogue, student page, submissions, replication
+src/services/                  auth, student page, teacher page, homework, catalogue, replication: rules, roles, transactions, cross-region logic
 src/index.ts                   public API for the backend
-scripts/                       setup, seed (+ fixtures.ts: catalogue rows into every region), stats, demos
+scripts/                       setup, seed (+ fixtures.ts: publishes the catalogue), stats, replicate, demos
 ```
 
 ## Third-party libraries

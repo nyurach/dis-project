@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
-  regionPool, REGIONS, withTransaction, type CheckingMode, type PublicUser, type RegionCode,
+  regionPool, withTransaction, type CheckingMode, type PublicUser, type RegionCode,
 } from '../src/index.js';
-import type { Queryable } from '../src/db/pools.js';
+import { logChange, logCourseUpdate } from '../src/repositories/replicationRepository.js';
 
 export interface MaterialSpec { format: 'pdf' | 'mp3' | 'mp4' | 'text'; language: string; sizeBytes: number; storageUrl: string }
 export interface AssignmentSpec {
@@ -19,18 +19,20 @@ export interface CreatedCourse {
   courseId: string;
   title: string;
   teacherId: string;
+  publishingRegion: RegionCode;
   lessons: { lessonId: string; title: string; assignments: { assignmentId: string; instructions: string; checkingMode: CheckingMode; maxScore: number }[] }[];
 }
 
-async function inEveryRegion(work: (tx: Queryable, region: RegionCode) => Promise<void>): Promise<void> {
-  await Promise.all(REGIONS.map((r) => withTransaction(regionPool(r.code), (tx) => work(tx, r.code))));
-}
+// Catalogue rows are written into the PUBLISHING region only, together with an entry in its
+// change log. The other regions get them from replicateCatalogue(), like any later change.
 
+/** Publishes a course in the home region of its teacher. */
 export async function insertCourse(teacher: PublicUser, spec: CourseSpec): Promise<CreatedCourse> {
   const course: CreatedCourse = {
     courseId: randomUUID(),
     title: spec.title,
     teacherId: teacher.userId,
+    publishingRegion: teacher.homeRegion,
     lessons: spec.lessons.map((l) => ({
       lessonId: randomUUID(),
       title: l.title,
@@ -41,7 +43,7 @@ export async function insertCourse(teacher: PublicUser, spec: CourseSpec): Promi
   };
   const materialIds = spec.lessons.map((l) => (l.materials ?? []).map(() => randomUUID()));
 
-  await inEveryRegion(async (tx) => {
+  await withTransaction(regionPool(teacher.homeRegion), async (tx) => {
     await tx.query(
       `INSERT INTO course (course_id, title, description, teacher_id, teacher_name, publishing_region)
        VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -67,18 +69,21 @@ export async function insertCourse(teacher: PublicUser, spec: CourseSpec): Promi
         await tx.query(`INSERT INTO lesson_assignment (lesson_id, assignment_id) VALUES ($1, $2)`, [lessonId, assignments[k].assignmentId]);
       }
     }
+    await logChange(tx, 'course', course.courseId, 1);
   });
   return course;
 }
 
+/** Publishes a curriculum. Its courses must already have been copied to `publishingRegion`. */
 export async function insertCurriculum(grade: number, courseIds: string[], publishingRegion: RegionCode): Promise<string> {
   const curriculumId = randomUUID();
-  await inEveryRegion(async (tx) => {
+  await withTransaction(regionPool(publishingRegion), async (tx) => {
     await tx.query(`INSERT INTO curriculum (curriculum_id, grade, publishing_region) VALUES ($1, $2, $3)`, [curriculumId, grade, publishingRegion]);
     await tx.query(
       `INSERT INTO curriculum_course (curriculum_id, course_id) SELECT $1, unnest($2::uuid[])`,
       [curriculumId, courseIds],
     );
+    await logChange(tx, 'curriculum', curriculumId, 1);
   });
   return curriculumId;
 }
@@ -101,15 +106,16 @@ export async function completeLessons(student: PublicUser, lessonIds: string[]):
 /** One weekly class of a course: ISO weekday (1 = Monday), local start time 'HH:MM'. */
 export interface TimetableSlot { weekday: number; startTime: string; durationMinutes: number }
 
-/** Writes the weekly class times of a course into every region (catalogue data). */
-export async function insertTimetable(courseId: string, timezone: string, slots: TimetableSlot[]): Promise<void> {
+/** Adds the weekly class times to a course in its publishing region (a new version of the course). */
+export async function insertTimetable(course: CreatedCourse, timezone: string, slots: TimetableSlot[]): Promise<void> {
   if (!slots.length) return;
-  await inEveryRegion(async (tx) => {
+  await withTransaction(regionPool(course.publishingRegion), async (tx) => {
     for (const s of slots) {
       await tx.query(
         `INSERT INTO course_timetable (course_id, weekday, start_time, duration_minutes, timezone) VALUES ($1, $2, $3, $4, $5)`,
-        [courseId, s.weekday, s.startTime, s.durationMinutes, timezone],
+        [course.courseId, s.weekday, s.startTime, s.durationMinutes, timezone],
       );
     }
+    await logCourseUpdate(tx, course.courseId);
   });
 }

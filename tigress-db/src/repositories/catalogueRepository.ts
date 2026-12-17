@@ -18,11 +18,12 @@ export interface AssignmentContext {
   courseId: string;
   courseTitle: string;
   teacherId: string;
+  teacherName: string;
 }
 
 export async function findAssignmentContext(db: Queryable, assignmentId: string): Promise<AssignmentContext | null> {
   const res = await db.query(
-    `SELECT a.*, l.lesson_id, l.title AS lesson_title, c.course_id, c.title AS course_title, c.teacher_id
+    `SELECT a.*, l.lesson_id, l.title AS lesson_title, c.course_id, c.title AS course_title, c.teacher_id, c.teacher_name
      FROM assignment a
      JOIN lesson_assignment la ON la.assignment_id = a.assignment_id
      JOIN lesson l ON l.lesson_id = la.lesson_id
@@ -37,6 +38,7 @@ export async function findAssignmentContext(db: Queryable, assignmentId: string)
     ? {
         assignment: toAssignment(r), lessonId: r.lesson_id, lessonTitle: r.lesson_title,
         courseId: r.course_id, courseTitle: r.course_title, teacherId: r.teacher_id,
+        teacherName: r.teacher_name,
       }
     : null;
 }

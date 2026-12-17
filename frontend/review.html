@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tigress Academy</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/teacher">Tigress Academy</a>
+    <div class="user-menu">
+      <button class="user-chip" id="user-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu">
+        <span class="avatar avatar-light" id="user-avatar"></span>
+        <span id="user-name"></span>
+        <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="menu" id="user-menu" role="menu" hidden>
+        <button role="menuitem" id="logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+          Log out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Homework review (design Figure 6): submissions | the answer and earlier feedback | grading form -->
+  <main class="dashboard wide">
+    <a class="back-link" href="/teacher"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Back to my page</a>
+    <div id="alert" class="alert alert-error" role="alert" hidden></div>
+    <div id="partial" class="alert alert-info" role="status" hidden>
+      Some homework could not be loaded right now, so this list may be incomplete. Please refresh the page later.
+    </div>
+
+    <section class="card task-head" id="task" hidden>
+      <span id="course-icon"></span>
+      <div class="task-course"><strong id="course-title"></strong></div>
+      <div class="task-title"><small>Homework</small><h1 id="lesson-title"></h1><p id="instructions"></p></div>
+    </section>
+
+    <div class="review-layout">
+      <section class="card review-list">
+        <div class="tabs" role="tablist" id="tabs">
+          <button role="tab" data-filter="submitted" aria-selected="true">To review <span></span></button>
+          <button role="tab" data-filter="reviewed">Reviewed <span></span></button>
+          <button role="tab" data-filter="all">All <span></span></button>
+        </div>
+        <div class="input">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="search" id="search" placeholder="Search students..." aria-label="Search students">
+        </div>
+        <div class="input" id="course-box" hidden><select id="course" aria-label="Course"></select></div>
+        <ul id="submissions"></ul>
+        <p class="empty" id="list-empty" hidden></p>
+      </section>
+
+      <section class="card" id="detail">
+        <p class="empty" id="detail-empty">Choose a submission from the list.</p>
+        <div id="detail-body" hidden>
+          <div class="student-head">
+            <span class="avatar" id="student-avatar"></span>
+            <div><strong id="student-name"></strong><small id="student-country"></small></div>
+            <div class="day-nav">
+              <button class="icon-square" id="prev" type="button" aria-label="Previous submission"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <small class="muted" id="position"></small>
+              <button class="icon-square" id="next" type="button" aria-label="Next submission"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
+          </div>
+          <div class="card-head"><h3>Student's submission</h3><small class="muted" id="submitted-at"></small></div>
+          <p class="answer-text" id="answer"></p>
+          <small class="muted" id="word-count"></small>
+          <h3>Earlier feedback</h3>
+          <ul class="history" id="history"></ul>
+          <p class="empty" id="history-empty">No earlier feedback for this student.</p>
+        </div>
+      </section>
+
+      <section class="card" id="grading" hidden>
+        <h2>Write feedback</h2>
+        <div id="form-error" class="alert alert-error" role="alert" hidden></div>
+        <div id="form-success" class="alert alert-info" role="status" hidden></div>
+        <form id="grade-form" novalidate>
+          <div class="field">
+            <label for="score">Grade</label>
+            <div class="score-row"><div class="input"><input id="score" type="number" min="0" step="0.5" inputmode="decimal"></div><span id="max-score"></span></div>
+          </div>
+          <div class="field">
+            <label for="feedback">Feedback for student</label>
+            <textarea class="textarea" id="feedback" rows="10" maxlength="5000" placeholder="What was good? What can be better?"></textarea>
+          </div>
+          <button class="btn-primary" type="submit" id="save"></button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="/js/review.js"></script>
+</body>
+</html>

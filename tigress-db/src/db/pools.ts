@@ -11,6 +11,9 @@ function getPool(target: RegionCode | 'directory'): pg.Pool {
   let pool = pools.get(target);
   if (!pool) {
     pool = new pg.Pool({ connectionString: connectionString(target), max: 10 });
+    // Without a listener, a database that goes down while a connection is idle would stop the whole process.
+    // The pool drops the broken connection itself; the next query reports the problem.
+    pool.on('error', () => {});
     pools.set(target, pool);
   }
   return pool;

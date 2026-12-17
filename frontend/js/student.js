@@ -7,7 +7,7 @@
  *    for the previous / next day. Times are shown in the student's time zone.
  *
  * Each homework row links to /student/homework/<assignmentId>, the page where
- * the student writes and submits the answer (built separately).
+ * the student writes and submits the answer.
  */
 import { api, countryName } from './api.js';
 import { el, formatDate, handleLoadError, initials, setupHeader, subjectIcon } from './layout.js';

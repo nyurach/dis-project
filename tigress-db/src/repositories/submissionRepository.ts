@@ -29,16 +29,16 @@ export async function lockOwnSubmission(tx: Queryable, userId: string, assignmen
   return res.rows[0] ? toRef(res.rows[0]) : null;
 }
 
-export async function lockSubmissionById(tx: Queryable, submissionId: string): Promise<(SubmissionRef & { assignmentId: string }) | null> {
+export async function lockSubmissionById(tx: Queryable, submissionId: string): Promise<(SubmissionRef & { assignmentId: string; updatedAt: Date }) | null> {
   const res = await tx.query(
-    `SELECT s.submission_id, s.user_id, s.status, s.result_id, asub.assignment_id
+    `SELECT s.submission_id, s.user_id, s.status, s.result_id, s.updated_at, asub.assignment_id
      FROM submission s
      JOIN assignment_submission asub ON asub.submission_id = s.submission_id AND asub.user_id = s.user_id
      WHERE s.submission_id = $1
      FOR UPDATE OF s`,
     [submissionId],
   );
-  return res.rows[0] ? { ...toRef(res.rows[0]), assignmentId: res.rows[0].assignment_id } : null;
+  return res.rows[0] ? { ...toRef(res.rows[0]), assignmentId: res.rows[0].assignment_id, updatedAt: res.rows[0].updated_at } : null;
 }
 
 function toRef(r: Record<string, any>): SubmissionRef {

@@ -6,33 +6,12 @@
  */
 
 const ICONS = {
-  build: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
   ai: '<rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V5M12 4h.01M9 13v1M15 13v1M10 17h4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8.5 11h5"/>',
 };
 
 /** Planned pages: [address check, content]. The first match wins. */
 const PLANNED = [
-  [(p) => p.startsWith('/student/homework/'), {
-    icon: 'build',
-    title: 'Homework page is coming soon',
-    text: 'This is where you will open a homework task, write your answer and hand it in to your teacher.',
-    list: [
-      'Read the task, the deadline and the maximum score',
-      'Write your answer and send it to your teacher',
-      'See your grade and the teacher\'s feedback once it is checked',
-    ],
-  }],
-  [(p) => p === '/teacher/review' || p.startsWith('/teacher/review/'), {
-    icon: 'build',
-    title: 'Homework review is coming soon',
-    text: 'This is where you will check the homework your students have handed in, from every country.',
-    list: [
-      'See which homework is waiting for a grade and which is already reviewed',
-      'Search for a student and read their answer',
-      'Give a grade and write feedback for the student',
-    ],
-  }],
   [(p) => p === '/student/ai-tutor', {
     icon: 'ai',
     title: 'AI Tutor is not available yet',

@@ -80,6 +80,17 @@ export function formatDate(value) {
   return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** "2027-01-02T20:34:49Z" -> "Jan 2, 2027, 10:34 PM" (in the browser's time zone). */
+export function formatDateTime(value) {
+  return new Date(value).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+/** Number of words in a text, as a label: "112 words". */
+export function wordCount(text) {
+  const n = text.trim() ? text.trim().split(/\s+/).length : 0;
+  return `${n} ${n === 1 ? 'word' : 'words'}`;
+}
+
 /** Creates an element with a class and text content. */
 export function el(tag, className, text) {
   const node = document.createElement(tag);

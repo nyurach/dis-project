@@ -3,10 +3,10 @@
  *
  *   1. users        260 students/teachers from 13 countries + admins + IT staff,
  *                   registered through the REAL registerUser service -> home regions
- *   2. courses      30 courses (6 subjects x grades 5-9), 6 lessons each; catalogue rows are
- *                   written directly into EVERY region (full copy, see fixtures.ts)
- *   3. curricula    one per grade, also in every region; weekly class times (timetable) of
- *                   every course, also in every region
+ *   2. courses      30 courses (6 subjects x grades 5-9), 6 lessons each, published in the
+ *                   teacher's region and copied to the others by the REAL replicator
+ *   3. curricula    one per grade; weekly class times (timetable) of every course; also
+ *                   published in one region and replicated
  *   4. students     enrolments and completed lessons (home region); homework handed in through
  *                   the REAL submitHomework service; some drafts; tasks marked 'ai' get a mock
  *                   automatic grade (data only, there is no AI grader in this prototype)
@@ -26,7 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AppError, closeAllPools, findUserByEmailInternal, gradeSubmission, listSubmissionsForReview, regionPool, REGIONS,
-  registerUser, submitHomework, type PublicUser, type RegisterInput, type RoleName,
+  registerUser, replicateCatalogue, submitHomework, type PublicUser, type RegisterInput, type RoleName,
 } from '../src/index.js';
 import {
   completeLessons, enrolStudent, insertCourse, insertCurriculum, insertTimetable, type CreatedCourse, type LessonSpec, type TimetableSlot,
@@ -187,17 +187,24 @@ async function seedCourses(teachers: PublicUser[], demoTeacher: PublicUser): Pro
 async function seedTimetables(coursesByGrade: Map<number, CreatedCourse[]>, timezoneByGrade: Map<number, string>): Promise<number> {
   let slots = 0;
   for (const [grade, courses] of coursesByGrade) {
-    const perCourse = new Map(courses.map((c) => [c.courseId, [] as TimetableSlot[]]));
+    const perCourse = new Map(courses.map((c) => [c, [] as TimetableSlot[]]));
     for (let weekday = 1; weekday <= 5; weekday++) {
       const today = courses.filter((_, s) => (s + weekday) % courses.length !== 0);
-      today.forEach((c, slot) => perCourse.get(c.courseId)!.push({ weekday, startTime: CLASS_TIMES[slot % CLASS_TIMES.length], durationMinutes: 45 }));
+      today.forEach((c, slot) => perCourse.get(c)!.push({ weekday, startTime: CLASS_TIMES[slot % CLASS_TIMES.length], durationMinutes: 45 }));
     }
-    for (const [courseId, list] of perCourse) {
-      await insertTimetable(courseId, timezoneByGrade.get(grade)!, list);
+    for (const [course, list] of perCourse) {
+      await insertTimetable(course, timezoneByGrade.get(grade)!, list);
       slots += list.length;
     }
   }
   return slots;
+}
+
+/** Copies the published catalogue to the other regions; later steps need it everywhere. */
+async function replicateAll(): Promise<number> {
+  const { copied, problems } = await replicateCatalogue();
+  if (problems.length) throw new Error(`Replication incomplete: ${JSON.stringify(problems)}`);
+  return copied;
 }
 
 // ------------------------------------------------------- 4. student activity --
@@ -349,11 +356,11 @@ async function main() {
   const admins = users.filter((u) => u.role === 'administrator');
   console.log(`    ${students.length} students, ${teachers.length} teachers, ${admins.length} admins`);
 
-  console.log('2/5 courses of teachers from all regions, copied into every regional database...');
+  console.log('2/5 courses of teachers from all regions, published in the teacher\'s region...');
   const coursesByGrade = await seedCourses(teachers, demoTeacher);
-  console.log(`    ${[...coursesByGrade.values()].flat().length} courses`);
+  console.log(`    ${[...coursesByGrade.values()].flat().length} courses, ${await replicateAll()} changes replicated`);
 
-  console.log('3/5 one curriculum per grade and the weekly timetable, copied into every regional database...');
+  console.log('3/5 one curriculum per grade and the weekly timetable...');
   const curriculumByGrade = new Map<number, string>();
   const timezoneByGrade = new Map<number, string>();
   for (const [i, grade] of GRADES.entries()) {
@@ -361,7 +368,7 @@ async function main() {
     curriculumByGrade.set(grade, await insertCurriculum(grade, coursesByGrade.get(grade)!.map((x) => x.courseId), region));
     timezoneByGrade.set(grade, SCHOOL_TIMEZONE[region]);
   }
-  console.log(`    ${await seedTimetables(coursesByGrade, timezoneByGrade)} weekly classes`);
+  console.log(`    ${await seedTimetables(coursesByGrade, timezoneByGrade)} weekly classes, ${await replicateAll()} changes replicated`);
 
   console.log('4/5 students enrol, study and hand in homework...');
   const activity = await seedStudentActivity(students, curriculumByGrade, coursesByGrade);

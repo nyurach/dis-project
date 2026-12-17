@@ -12,8 +12,8 @@
 --   CATALOGUE      - fully replicated: every region holds a copy of the same rows
 --                    (same ids), so students and teachers read it from their home
 --                    region. publishing_region / version record where a course was
---                    published; editing courses is not part of this prototype (the
---                    data comes from `npm run db:seed`).
+--                    published; later changes are copied from there (see
+--                    004_replication.sql).
 --                    curriculum, course, lesson, material, assignment + link tables
 --
 -- Additions to Figure 9 (marked "ADDED" below) are technical columns needed to

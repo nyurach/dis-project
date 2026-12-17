@@ -138,6 +138,13 @@ export interface TeacherCourse {
   toReview: number;
 }
 
+/** A lesson in the teacher's list of lessons */
+export interface CourseLesson {
+  lessonId: string;
+  position: number;
+  title: string;
+}
+
 /** Everything the teacher page shows */
 export interface TeacherPage {
   profile: PublicUser;
@@ -176,6 +183,16 @@ export interface SubmissionView {
   /** teacher who graded it (null in mock data graded automatically) */
   gradedByTeacherId: string | null;
   gradedAt: Date | null;
+}
+
+/** One homework task as the student sees it (design Figure 5) */
+export interface HomeworkDetails {
+  assignment: Assignment;
+  lessonTitle: string;
+  courseTitle: string;
+  teacherName: string;
+  /** the student's own submission; null = nothing written yet */
+  submission: SubmissionView | null;
 }
 
 export type ReviewFilter = 'to_review' | 'reviewed' | 'all';

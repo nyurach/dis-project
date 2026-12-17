@@ -23,13 +23,33 @@ import { findAssignmentContext, type AssignmentContext } from '../repositories/c
 import { hasLessonAccess } from '../repositories/studentRepository.js';
 import * as subs from '../repositories/submissionRepository.js';
 import type { Queryable } from '../db/pools.js';
-import type { MultiRegionResult, PublicUser, ReviewFilter, SubmissionView } from '../types.js';
+import type { HomeworkDetails, MultiRegionResult, PublicUser, ReviewFilter, SubmissionView } from '../types.js';
 import { requireRegion, requireRole, requireUuid } from './access.js';
 import { inRegionTransaction, readRegion } from './regionDb.js';
 
 const MAX_ANSWER_LENGTH = 20_000;
 
 // ----------------------------------------------------------------- student --
+
+/**
+ * One homework task for the student: the assignment plus their own submission
+ * (null = nothing written yet). Reads the student's home region only.
+ * @throws AppError FORBIDDEN | VALIDATION | NOT_FOUND | NOT_ENROLLED | DB_UNAVAILABLE
+ */
+export async function getHomework(actor: PublicUser, assignmentId: string): Promise<HomeworkDetails> {
+  requireRole(actor, ['student'], 'open homework');
+  requireUuid(assignmentId, 'assignment');
+  return readRegion(actor.homeRegion, async (db) => {
+    const ctx = await loadAccessibleAssignment(db, actor, assignmentId);
+    return {
+      assignment: ctx.assignment,
+      lessonTitle: ctx.lessonTitle,
+      courseTitle: ctx.courseTitle,
+      teacherName: ctx.teacherName,
+      submission: await subs.findOwnSubmissionView(db, actor.homeRegion, actor.userId, assignmentId),
+    };
+  });
+}
 
 /**
  * Submits homework (Figure 5). A draft becomes 'submitted'; a submitted but not
@@ -136,14 +156,17 @@ export async function getSubmissionForReview(
  * Grades a submission (or changes an earlier grade) and marks it reviewed.
  * The write goes to the student's home region given by `region`.
  *
+ * @param grade.answerVersion `updatedAt` of the submission the teacher was reading. If the
+ *        student has replaced the answer since then, nothing is saved (CONFLICT), so a
+ *        grade never lands on an answer the teacher has not seen.
  * @returns the graded submission
- * @throws AppError FORBIDDEN | VALIDATION | NOT_FOUND | CONFLICT (still a draft) | DB_UNAVAILABLE
+ * @throws AppError FORBIDDEN | VALIDATION | NOT_FOUND | CONFLICT (draft or changed answer) | DB_UNAVAILABLE
  */
 export async function gradeSubmission(
   actor: PublicUser,
   region: string,
   submissionId: string,
-  grade: { score: number; feedback?: string },
+  grade: { score: number; feedback?: string; answerVersion?: string },
 ): Promise<SubmissionView> {
   requireRole(actor, ['teacher'], 'grade homework');
   const r = requireRegion(region);
@@ -160,6 +183,9 @@ export async function gradeSubmission(
       throw new AppError('FORBIDDEN', 'This submission is not for one of your courses');
     }
     if (ref.status === 'draft') throw new AppError('CONFLICT', 'A draft cannot be graded');
+    if (grade.answerVersion !== undefined && new Date(grade.answerVersion).getTime() !== ref.updatedAt.getTime()) {
+      throw new AppError('CONFLICT', 'This submission has changed since you opened it. Please read the new version first');
+    }
     if (grade.score > ctx.assignment.maxScore) {
       throw new AppError('VALIDATION', `Score cannot be higher than ${ctx.assignment.maxScore}`);
     }
